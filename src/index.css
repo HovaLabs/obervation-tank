@@ -115,62 +115,95 @@ body,
   height: 100%;
 }
 
+/* Leave native list boxes and the system high-contrast arrow intact. */
+@media (forced-colors: none) {
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+    appearance: none;
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m1 3.5 5 5 5-5' fill='none' stroke='%235b92ac' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-size: 12px 12px;
+    background-origin: border-box;
+    background-position: right 16px center;
+    background-repeat: no-repeat;
+  }
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+  }
+
+  :where(button, a, input, select, summary):focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-accent-primary;
+  }
+}
+
 @layer components {
-  /* Navigation link */
-  .nav-link {
-    @apply text-text-secondary no-underline px-4 py-2 rounded-md text-sm transition-all duration-200 hover:text-text-primary hover:bg-surface-secondary;
+  .settings-heading {
+    @apply font-title text-2xl tracking-wider text-text-primary;
   }
 
-  .nav-link-active {
-    @apply text-accent-primary bg-accent-bg;
+  .settings-section {
+    @apply border-t border-border-secondary py-7;
   }
 
-  /* Button variants */
+  .settings-panel {
+    @apply mb-5 scroll-mt-16 rounded-xl border border-border-secondary bg-bg-secondary p-4 sm:p-5;
+  }
+
+  .btn-primary, .btn-secondary, .btn-ping, .btn-remove {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border px-3 text-[13px] font-semibold leading-5 transition-colors disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none;
+  }
+
+  .btn-primary, .btn-secondary {
+    @apply min-h-10 py-2;
+  }
+
   .btn-primary {
-    @apply px-6 py-3 bg-accent-primary text-bg-primary rounded-lg font-semibold text-sm cursor-pointer transition-all duration-200 hover:bg-accent-hover;
+    @apply border-accent-primary bg-accent-primary text-bg-primary hover:bg-accent-hover;
+  }
+
+  .btn-secondary {
+    @apply border-border-secondary bg-bg-secondary text-text-primary hover:border-accent-primary hover:text-accent-primary;
+  }
+
+  .btn-primary[aria-expanded=true], .btn-secondary[aria-expanded=true] {
+    @apply border-accent-primary bg-accent-bg text-accent-primary underline underline-offset-4;
+  }
+
+  .btn-ping, .btn-remove {
+    @apply min-h-10 py-2;
   }
 
   .btn-ping {
-    @apply px-4 py-2 rounded text-xs cursor-pointer transition-all duration-200 bg-accent-bg-hover text-accent-primary border border-accent-primary hover:bg-accent-primary hover:text-bg-primary;
+    @apply border-border-secondary bg-accent-bg text-accent-primary hover:bg-accent-primary hover:text-bg-primary;
   }
 
   .btn-remove {
-    @apply px-4 py-2 rounded text-xs cursor-pointer transition-all duration-200 bg-error-bg-hover text-error border border-error hover:bg-error hover:text-white;
+    @apply border-transparent text-error-light hover:border-error-border hover:bg-error-bg;
   }
 
-  /* Input variants */
   .input-base {
-    @apply px-4 py-3 border border-border-secondary rounded-md bg-surface-tertiary text-text-primary text-sm placeholder:text-text-placeholder focus:outline-none focus:border-accent-primary;
+    @apply min-h-10 min-w-0 rounded-lg border border-border-secondary bg-surface-tertiary px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent-primary;
   }
 
-  /* Status badges */
   .badge {
-    @apply px-2 py-0.5 rounded text-[11px] font-semibold uppercase;
+    @apply inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-semibold leading-4;
   }
 
   .badge-pending {
-    @apply badge bg-pending-bg text-white;
+    @apply badge border-border-secondary bg-surface-secondary text-text-secondary;
   }
 
   .badge-ok {
-    @apply badge bg-success text-white;
+    @apply badge border-success-border bg-success-bg text-success;
   }
 
   .badge-error {
-    @apply badge bg-error text-white;
+    @apply badge border-error-border bg-error-bg text-error-lighter;
   }
 
   .badge-auth {
-    @apply badge bg-accent-bg text-accent-primary border border-accent-primary;
-  }
-
-  /* Section card */
-  .section-card {
-    @apply bg-surface-primary rounded-xl p-6 mb-6;
-  }
-
-  /* Endpoint item card */
-  .endpoint-card {
-    @apply flex items-center gap-4 p-4 bg-surface-secondary rounded-lg mb-3 last:mb-0;
+    @apply badge border-border-secondary bg-accent-bg text-accent-primary;
   }
 }

@@ -1,5 +1,5 @@
-import React, { useRef } from "react";
-import { useTheme, ThemeMode } from "../../context/ThemeContext";
+import { useEffect, useRef, useState } from "react";
+import { useTheme, type ThemeMode } from "../../context/ThemeContext";
 
 interface EditableColorSwatchProps {
   name: string;
@@ -7,89 +7,70 @@ interface EditableColorSwatchProps {
   description: string;
 }
 
-export function EditableColorSwatch({ name, theme, description }: EditableColorSwatchProps): React.ReactElement {
+export function EditableColorSwatch({ name, theme, description }: EditableColorSwatchProps) {
   const { getColors, updateColor, resetColor, isColorCustomized, getDefaultColor } = useTheme();
-  const colorInputRef = useRef<HTMLInputElement>(null);
-  const colors = getColors(theme);
-  const value = colors[name];
-  const isCustom = isColorCustomized(theme, name);
-  const defaultValue = getDefaultColor(theme, name);
+  const input = useRef<HTMLInputElement>(null);
+  const [copyStatus, setCopyStatus] = useState("");
+  const value = getColors(theme)[name];
+  const label = `${description} (${theme})`;
 
-  const copyToClipboard = (): void => {
-    navigator.clipboard.writeText(value);
-  };
+  useEffect(() => {
+    if (!copyStatus) return;
+    const timeout = window.setTimeout(() => setCopyStatus(""), 1800);
+    return () => window.clearTimeout(timeout);
+  }, [copyStatus]);
 
-  const handleColorChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    updateColor(theme, name, e.target.value);
-  };
-
-  const handleReset = (e: React.MouseEvent<HTMLButtonElement>): void => {
-    e.stopPropagation();
-    resetColor(theme, name);
-  };
-
-  const openColorPicker = (): void => {
-    colorInputRef.current?.click();
-  };
+  async function copyValue() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyStatus("Copied");
+    } catch {
+      setCopyStatus("Copy failed");
+    }
+  }
 
   return (
-    <div
-      className="flex items-center gap-3 p-3 bg-surface-secondary rounded-lg transition-all duration-200 hover:bg-surface-tertiary"
-    >
-      <div className="relative">
-        <div
-          className="w-12 h-12 rounded-lg border border-border-secondary flex-shrink-0 cursor-pointer overflow-hidden"
-          style={{ backgroundColor: value }}
-          onClick={openColorPicker}
-          title="Click to edit color"
+    <div className="flex items-center gap-2 border-t border-border-primary py-1.5">
+      <label
+        className="relative size-8 shrink-0 rounded-md border border-border-secondary focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-primary"
+        title={`Edit ${label}`}
+      >
+        <span className="absolute inset-0 rounded-[inherit] forced-color-adjust-none" style={{ backgroundColor: value }} />
+        <input
+          ref={input}
+          type="color"
+          value={value}
+          onChange={(event) => updateColor(theme, name, event.target.value)}
+          aria-label={`Edit ${label}`}
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+        />
+      </label>
+      <span className="flex-1 text-[13px] text-text-secondary" title={name}>{description}</span>
+      <button
+        type="button"
+        className="min-h-8 font-mono text-xs text-accent-primary hover:underline"
+        aria-label={`Copy ${label} ${value}`}
+        title={`Copy ${value}`}
+        onClick={copyValue}
+        onBlur={() => setCopyStatus("")}
+      >
+        <span aria-live="polite">{copyStatus}</span>
+        {!copyStatus && value}
+      </button>
+      {isColorCustomized(theme, name) && (
+        <button
+          type="button"
+          aria-label={`Reset ${label}`}
+          title={`Reset to ${getDefaultColor(theme, name)}`}
+          className="min-h-8 text-xs font-medium text-text-secondary underline underline-offset-2 hover:text-accent-primary"
+          onClick={() => {
+            resetColor(theme, name);
+            input.current?.focus();
+          }}
         >
-          <input
-            ref={colorInputRef}
-            type="color"
-            value={value}
-            onChange={handleColorChange}
-            aria-label={`Color picker for ${description}`}
-            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-          />
-        </div>
-        {isCustom && (
-          <button
-            onClick={handleReset}
-            className="absolute -top-1 -right-1 w-4 h-4 bg-error rounded-full flex items-center justify-center text-white text-xs leading-none hover:bg-error-light transition-colors"
-            title={`Reset to default (${defaultValue})`}
-          >
-            x
-          </button>
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="block text-sm font-medium text-text-primary">
-            {name}
-          </span>
-          {isCustom && (
-            <span className="text-xs px-1.5 py-0.5 bg-accent-primary text-bg-primary rounded">
-              Custom
-            </span>
-          )}
-        </div>
-        <span className="block text-xs text-text-muted">{description}</span>
-        <div className="flex items-center gap-2">
-          <code
-            className="text-xs text-accent-primary cursor-pointer hover:underline"
-            onClick={copyToClipboard}
-            title="Click to copy"
-          >
-            {value}
-          </code>
-          <button
-            onClick={openColorPicker}
-            className="text-xs text-text-muted hover:text-accent-primary transition-colors"
-          >
-            Edit
-          </button>
-        </div>
-      </div>
+          Reset
+        </button>
+      )}
     </div>
   );
 }

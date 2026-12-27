@@ -271,7 +271,7 @@ describe('colorDescriptions', () => {
   });
 
   it('should have non-empty string descriptions', () => {
-    for (const [key, value] of Object.entries(colorDescriptions)) {
+    for (const value of Object.values(colorDescriptions)) {
       expect(typeof value).toBe('string');
       expect(value.length).toBeGreaterThan(0);
     }

@@ -13,8 +13,6 @@ async function submitForm(form: HTMLFormElement | null): Promise<void> {
   if (!form) return;
   await act(async () => {
     form.requestSubmit();
-    // Wait for React 19 form action to complete
-    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
 
@@ -22,15 +20,32 @@ describe("AddEndpointForm", () => {
   it("renders the form with all required elements", () => {
     render(<AddEndpointForm onAddEndpoint={() => {}} />);
 
-    expect(screen.getByText("Add New Endpoint")).toBeInTheDocument();
-    expect(
-      screen.getByPlaceholderText("https://api.example.com/health")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByPlaceholderText("Description (optional)")
-    ).toBeInTheDocument();
-    expect(screen.getByText("Add Endpoint")).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "New endpoint" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Endpoint URL")).toBeRequired();
+    expect(screen.getByLabelText("Name (optional)")).not.toBeRequired();
+    expect(screen.getByRole("button", { name: "Save endpoint" })).toBeInTheDocument();
     expect(screen.getByText(/Authentication \(optional\)/)).toBeInTheDocument();
+  });
+
+  it("defaults to Random and retains the selected fish type until a successful save", async () => {
+    const onAddEndpoint = vi.fn();
+    render(<AddEndpointForm onAddEndpoint={onAddEndpoint} />);
+    const select = screen.getByRole("combobox", { name: "Fish type" });
+    expect(select).toHaveDisplayValue("Random");
+    expect(Array.from(select.querySelectorAll("option"), option => option.value)).toEqual([
+      "random", "clownfish", "blueTang", "yellowTang", "butterflyfish", "royalGramma",
+      "pufferfish", "angelfish", "lionfish", "parrotfish", "firefish",
+    ]);
+
+    fireEvent.change(select, { target: { value: "blueTang" } });
+    await submitForm(document.querySelector("form"));
+    expect(onAddEndpoint).not.toHaveBeenCalled();
+    expect(select).toHaveValue("blueTang");
+
+    fireEvent.change(screen.getByLabelText("Endpoint URL"), { target: { value: "https://shop.test" } });
+    await submitForm(document.querySelector("form"));
+    expect(onAddEndpoint).toHaveBeenCalledWith("https://shop.test", "", null, "blueTang");
+    expect(select).toHaveDisplayValue("Random");
   });
 
   it("shows error when submitting with empty URL", async () => {
@@ -47,9 +62,7 @@ describe("AddEndpointForm", () => {
   it("shows error when submitting with invalid URL", async () => {
     render(<AddEndpointForm onAddEndpoint={() => {}} />);
 
-    const urlInput = screen.getByPlaceholderText(
-      "https://api.example.com/health"
-    ) as HTMLInputElement;
+    const urlInput = screen.getByLabelText("Endpoint URL") as HTMLInputElement;
     fireEvent.change(urlInput, { target: { value: "not-a-valid-url" } });
 
     const form = document.querySelector("form");
@@ -68,9 +81,7 @@ describe("AddEndpointForm", () => {
     const mockOnAddEndpoint = vi.fn();
     render(<AddEndpointForm onAddEndpoint={mockOnAddEndpoint} />);
 
-    const urlInput = screen.getByPlaceholderText(
-      "https://api.example.com/health"
-    ) as HTMLInputElement;
+    const urlInput = screen.getByLabelText("Endpoint URL") as HTMLInputElement;
     fireEvent.change(urlInput, {
       target: { value: "https://api.example.com/health" },
     });
@@ -82,7 +93,8 @@ describe("AddEndpointForm", () => {
       expect(mockOnAddEndpoint).toHaveBeenCalledWith(
         "https://api.example.com/health",
         "",
-        null
+        null,
+        "random"
       );
     });
   });
@@ -91,12 +103,8 @@ describe("AddEndpointForm", () => {
     const mockOnAddEndpoint = vi.fn();
     render(<AddEndpointForm onAddEndpoint={mockOnAddEndpoint} />);
 
-    const urlInput = screen.getByPlaceholderText(
-      "https://api.example.com/health"
-    ) as HTMLInputElement;
-    const descInput = screen.getByPlaceholderText(
-      "Description (optional)"
-    ) as HTMLInputElement;
+    const urlInput = screen.getByLabelText("Endpoint URL") as HTMLInputElement;
+    const descInput = screen.getByLabelText("Name (optional)") as HTMLInputElement;
 
     fireEvent.change(urlInput, {
       target: { value: "https://api.example.com/health" },
@@ -110,7 +118,8 @@ describe("AddEndpointForm", () => {
       expect(mockOnAddEndpoint).toHaveBeenCalledWith(
         "https://api.example.com/health",
         "My API endpoint",
-        null
+        null,
+        "random"
       );
     });
   });
@@ -119,12 +128,8 @@ describe("AddEndpointForm", () => {
     const mockOnAddEndpoint = vi.fn();
     render(<AddEndpointForm onAddEndpoint={mockOnAddEndpoint} />);
 
-    const urlInput = screen.getByPlaceholderText(
-      "https://api.example.com/health"
-    ) as HTMLInputElement;
-    const descInput = screen.getByPlaceholderText(
-      "Description (optional)"
-    ) as HTMLInputElement;
+    const urlInput = screen.getByLabelText("Endpoint URL") as HTMLInputElement;
+    const descInput = screen.getByLabelText("Name (optional)") as HTMLInputElement;
 
     fireEvent.change(urlInput, {
       target: { value: "https://api.example.com/health" },
@@ -138,30 +143,63 @@ describe("AddEndpointForm", () => {
       expect(mockOnAddEndpoint).toHaveBeenCalled();
     });
 
-    // Form resets with a new key, so we need to find the new inputs
     await waitFor(() => {
-      const newUrlInput = screen.getByPlaceholderText(
-        "https://api.example.com/health"
-      ) as HTMLInputElement;
-      const newDescInput = screen.getByPlaceholderText(
-        "Description (optional)"
-      ) as HTMLInputElement;
+      const newUrlInput = screen.getByLabelText("Endpoint URL") as HTMLInputElement;
+      const newDescInput = screen.getByLabelText("Name (optional)") as HTMLInputElement;
       expect(newUrlInput.value).toBe("");
       expect(newDescInput.value).toBe("");
     });
   });
 
-  it("toggles authentication options when button is clicked", () => {
+  it("keeps a second draft across status updates after a successful save", async () => {
+    const onAddEndpoint = vi.fn();
+    const { rerender } = render(<AddEndpointForm onAddEndpoint={onAddEndpoint} />);
+    const url = screen.getByLabelText("Endpoint URL");
+    fireEvent.change(url, { target: { value: "https://example.com/health" } });
+    await submitForm(document.querySelector("form"));
+    expect(screen.getByRole("status")).toHaveTextContent("Endpoint added.");
+
+    fireEvent.change(url, { target: { value: "https://example.com/status" } });
+    rerender(<AddEndpointForm onAddEndpoint={onAddEndpoint} />);
+    expect(screen.getByLabelText("Endpoint URL")).toHaveValue("https://example.com/status");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("preserves credentials through validation and collapsing the disclosure", async () => {
+    const onAddEndpoint = vi.fn();
+    render(<AddEndpointForm onAddEndpoint={onAddEndpoint} />);
+    const disclosure = screen.getByText(/Authentication \(optional\)/);
+    fireEvent.click(disclosure);
+    fireEvent.change(screen.getByRole("combobox", { name: "Authentication type" }), { target: { value: "bearer" } });
+    fireEvent.change(screen.getByLabelText("Bearer token"), { target: { value: "secret" } });
+    await submitForm(document.querySelector("form"));
+
+    const url = screen.getByLabelText("Endpoint URL");
+    expect(url).toHaveFocus();
+    expect(url).toHaveAccessibleDescription("Please enter a URL");
+    expect(screen.getByLabelText("Bearer token")).toHaveValue("secret");
+    fireEvent.change(url, { target: { value: "https://example.com" } });
+    fireEvent.click(disclosure);
+    expect(disclosure).toHaveTextContent("Bearer token");
+    await submitForm(document.querySelector("form"));
+    expect(onAddEndpoint).toHaveBeenCalledWith("https://example.com", "", {
+      type: "bearer",
+      token: "secret",
+    }, "random");
+  });
+
+  it("toggles authentication options via the disclosure", () => {
     render(<AddEndpointForm onAddEndpoint={() => {}} />);
 
-    expect(screen.queryByText("No Authentication")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Authentication type")).not.toBeVisible();
 
     fireEvent.click(screen.getByText(/Authentication \(optional\)/));
 
-    expect(screen.getByText("No Authentication")).toBeInTheDocument();
-    expect(screen.getByText("Basic Auth")).toBeInTheDocument();
-    expect(screen.getByText("Bearer Token")).toBeInTheDocument();
-    expect(screen.getByText("API Key")).toBeInTheDocument();
+    expect(screen.getByLabelText("Authentication type")).toBeVisible();
+    expect(screen.getByText("No authentication")).toBeInTheDocument();
+    expect(screen.getByText("Basic auth")).toBeInTheDocument();
+    expect(screen.getByText("Bearer token")).toBeInTheDocument();
+    expect(screen.getByText("API key")).toBeInTheDocument();
   });
 
   it("shows basic auth fields when Basic Auth is selected", () => {
@@ -169,33 +207,31 @@ describe("AddEndpointForm", () => {
 
     fireEvent.click(screen.getByText(/Authentication \(optional\)/));
 
-    const select = screen.getByRole("combobox");
+    const select = screen.getByRole("combobox", { name: "Authentication type" });
     fireEvent.change(select, { target: { value: "basic" } });
 
-    expect(screen.getByPlaceholderText("Username")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Password")).toBeInTheDocument();
+    expect(screen.getByLabelText("Username")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
   });
 
   it("passes basic auth credentials when submitted", async () => {
     const mockOnAddEndpoint = vi.fn();
     render(<AddEndpointForm onAddEndpoint={mockOnAddEndpoint} />);
 
-    const urlInput = screen.getByPlaceholderText(
-      "https://api.example.com/health"
-    ) as HTMLInputElement;
+    const urlInput = screen.getByLabelText("Endpoint URL") as HTMLInputElement;
     fireEvent.change(urlInput, {
       target: { value: "https://api.example.com/health" },
     });
 
     fireEvent.click(screen.getByText(/Authentication \(optional\)/));
 
-    const select = screen.getByRole("combobox");
+    const select = screen.getByRole("combobox", { name: "Authentication type" });
     fireEvent.change(select, { target: { value: "basic" } });
 
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Username"), {
       target: { value: "admin" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Password"), {
+    fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "secret123" },
     });
 
@@ -206,7 +242,8 @@ describe("AddEndpointForm", () => {
       expect(mockOnAddEndpoint).toHaveBeenCalledWith(
         "https://api.example.com/health",
         "",
-        { type: "basic", username: "admin", password: "secret123" }
+        { type: "basic", username: "admin", password: "secret123" },
+        "random"
       );
     });
   });
@@ -216,29 +253,27 @@ describe("AddEndpointForm", () => {
 
     fireEvent.click(screen.getByText(/Authentication \(optional\)/));
 
-    const select = screen.getByRole("combobox");
+    const select = screen.getByRole("combobox", { name: "Authentication type" });
     fireEvent.change(select, { target: { value: "bearer" } });
 
-    expect(screen.getByPlaceholderText("Bearer Token")).toBeInTheDocument();
+    expect(screen.getByLabelText("Bearer token")).toBeInTheDocument();
   });
 
   it("passes bearer token when submitted", async () => {
     const mockOnAddEndpoint = vi.fn();
     render(<AddEndpointForm onAddEndpoint={mockOnAddEndpoint} />);
 
-    const urlInput = screen.getByPlaceholderText(
-      "https://api.example.com/health"
-    ) as HTMLInputElement;
+    const urlInput = screen.getByLabelText("Endpoint URL") as HTMLInputElement;
     fireEvent.change(urlInput, {
       target: { value: "https://api.example.com/health" },
     });
 
     fireEvent.click(screen.getByText(/Authentication \(optional\)/));
 
-    const select = screen.getByRole("combobox");
+    const select = screen.getByRole("combobox", { name: "Authentication type" });
     fireEvent.change(select, { target: { value: "bearer" } });
 
-    fireEvent.change(screen.getByPlaceholderText("Bearer Token"), {
+    fireEvent.change(screen.getByLabelText("Bearer token"), {
       target: { value: "my-secret-token" },
     });
 
@@ -249,7 +284,8 @@ describe("AddEndpointForm", () => {
       expect(mockOnAddEndpoint).toHaveBeenCalledWith(
         "https://api.example.com/health",
         "",
-        { type: "bearer", token: "my-secret-token" }
+        { type: "bearer", token: "my-secret-token" },
+        "random"
       );
     });
   });
@@ -259,36 +295,34 @@ describe("AddEndpointForm", () => {
 
     fireEvent.click(screen.getByText(/Authentication \(optional\)/));
 
-    const select = screen.getByRole("combobox");
+    const select = screen.getByRole("combobox", { name: "Authentication type" });
     fireEvent.change(select, { target: { value: "apikey" } });
 
     expect(
-      screen.getByPlaceholderText("Header Name (e.g., X-API-Key)")
+      screen.getByLabelText("Header name")
     ).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("API Key Value")).toBeInTheDocument();
+    expect(screen.getByLabelText("API key value")).toBeInTheDocument();
   });
 
   it("passes API key credentials with custom header name", async () => {
     const mockOnAddEndpoint = vi.fn();
     render(<AddEndpointForm onAddEndpoint={mockOnAddEndpoint} />);
 
-    const urlInput = screen.getByPlaceholderText(
-      "https://api.example.com/health"
-    ) as HTMLInputElement;
+    const urlInput = screen.getByLabelText("Endpoint URL") as HTMLInputElement;
     fireEvent.change(urlInput, {
       target: { value: "https://api.example.com/health" },
     });
 
     fireEvent.click(screen.getByText(/Authentication \(optional\)/));
 
-    const select = screen.getByRole("combobox");
+    const select = screen.getByRole("combobox", { name: "Authentication type" });
     fireEvent.change(select, { target: { value: "apikey" } });
 
     fireEvent.change(
-      screen.getByPlaceholderText("Header Name (e.g., X-API-Key)"),
+      screen.getByLabelText("Header name"),
       { target: { value: "Authorization" } }
     );
-    fireEvent.change(screen.getByPlaceholderText("API Key Value"), {
+    fireEvent.change(screen.getByLabelText("API key value"), {
       target: { value: "api-key-123" },
     });
 
@@ -303,7 +337,8 @@ describe("AddEndpointForm", () => {
           type: "apikey",
           headerName: "Authorization",
           headerValue: "api-key-123",
-        }
+        },
+        "random"
       );
     });
   });
@@ -312,19 +347,17 @@ describe("AddEndpointForm", () => {
     const mockOnAddEndpoint = vi.fn();
     render(<AddEndpointForm onAddEndpoint={mockOnAddEndpoint} />);
 
-    const urlInput = screen.getByPlaceholderText(
-      "https://api.example.com/health"
-    ) as HTMLInputElement;
+    const urlInput = screen.getByLabelText("Endpoint URL") as HTMLInputElement;
     fireEvent.change(urlInput, {
       target: { value: "https://api.example.com/health" },
     });
 
     fireEvent.click(screen.getByText(/Authentication \(optional\)/));
 
-    const select = screen.getByRole("combobox");
+    const select = screen.getByRole("combobox", { name: "Authentication type" });
     fireEvent.change(select, { target: { value: "apikey" } });
 
-    fireEvent.change(screen.getByPlaceholderText("API Key Value"), {
+    fireEvent.change(screen.getByLabelText("API key value"), {
       target: { value: "api-key-123" },
     });
 
@@ -335,7 +368,8 @@ describe("AddEndpointForm", () => {
       expect(mockOnAddEndpoint).toHaveBeenCalledWith(
         "https://api.example.com/health",
         "",
-        { type: "apikey", headerName: "X-API-Key", headerValue: "api-key-123" }
+        { type: "apikey", headerName: "X-API-Key", headerValue: "api-key-123" },
+        "random"
       );
     });
   });
@@ -344,19 +378,17 @@ describe("AddEndpointForm", () => {
     const mockOnAddEndpoint = vi.fn();
     render(<AddEndpointForm onAddEndpoint={mockOnAddEndpoint} />);
 
-    const urlInput = screen.getByPlaceholderText(
-      "https://api.example.com/health"
-    ) as HTMLInputElement;
+    const urlInput = screen.getByLabelText("Endpoint URL") as HTMLInputElement;
     fireEvent.change(urlInput, {
       target: { value: "https://api.example.com/health" },
     });
 
     fireEvent.click(screen.getByText(/Authentication \(optional\)/));
 
-    const select = screen.getByRole("combobox");
+    const select = screen.getByRole("combobox", { name: "Authentication type" });
     fireEvent.change(select, { target: { value: "basic" } });
 
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Username"), {
       target: { value: "admin" },
     });
 
@@ -369,7 +401,7 @@ describe("AddEndpointForm", () => {
 
     // Auth section should be hidden after submission
     await waitFor(() => {
-      expect(screen.queryByPlaceholderText("Username")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
     });
   });
 
@@ -400,9 +432,7 @@ describe("AddEndpointForm", () => {
     });
 
     // Add valid URL and submit
-    const urlInput = screen.getByPlaceholderText(
-      "https://api.example.com/health"
-    ) as HTMLInputElement;
+    const urlInput = screen.getByLabelText("Endpoint URL") as HTMLInputElement;
     fireEvent.change(urlInput, {
       target: { value: "https://api.example.com/health" },
     });

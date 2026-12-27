@@ -33,10 +33,9 @@ describe("CSVImportSection", () => {
   it("renders the section with all required elements", () => {
     render(<CSVImportSection onAddEndpoint={mockOnAddEndpoint} />);
 
-    expect(screen.getByText("Import from CSV")).toBeInTheDocument();
-    expect(screen.getByText("Choose CSV File")).toBeInTheDocument();
+    expect(screen.getByText("Choose CSV file")).toBeInTheDocument();
     expect(screen.getByText("Download template")).toBeInTheDocument();
-    expect(screen.getByText("CSV Format")).toBeInTheDocument();
+    expect(screen.getByText("CSV format")).toBeInTheDocument();
   });
 
   it("has a download link for the template", () => {
@@ -50,7 +49,7 @@ describe("CSVImportSection", () => {
     expect(downloadLink).toHaveAttribute("download");
   });
 
-  it("has a hidden file input that accepts CSV files", () => {
+  it("keeps the native file chooser in keyboard navigation", () => {
     render(<CSVImportSection onAddEndpoint={mockOnAddEndpoint} />);
 
     const fileInput = document.querySelector(
@@ -58,20 +57,23 @@ describe("CSVImportSection", () => {
     ) as HTMLInputElement;
     expect(fileInput).toBeInTheDocument();
     expect(fileInput).toHaveAttribute("accept", ".csv");
-    expect(fileInput).toHaveClass("hidden");
+    expect(fileInput).toHaveAccessibleName("Choose CSV file");
+    expect(fileInput).not.toHaveClass("hidden");
+    fileInput.focus();
+    expect(fileInput).toHaveFocus();
   });
 
   it("expands CSV format details when clicked", () => {
     render(<CSVImportSection onAddEndpoint={mockOnAddEndpoint} />);
 
-    const details = screen.getByText("CSV Format").closest("details");
+    const details = screen.getByText("CSV format").closest("details");
     expect(details).not.toHaveAttribute("open");
 
-    fireEvent.click(screen.getByText("CSV Format"));
+    fireEvent.click(screen.getByText("CSV format"));
 
     // Check that format info is visible
-    expect(screen.getByText(/Required:/)).toBeInTheDocument();
-    expect(screen.getByText(/Optional:/)).toBeInTheDocument();
+    expect(screen.getByText("url")).toBeVisible();
+    expect(screen.getByText("description")).toBeVisible();
   });
 
   it("imports valid CSV with single endpoint", async () => {

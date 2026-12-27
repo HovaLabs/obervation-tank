@@ -1,227 +1,139 @@
-import React from "react";
-import { describe, it, expect, vi, beforeEach, Mock } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { assignRandomSpecies } from "./components/Visualization/fishSpecies";
+import { AppRoutes } from "./AppRoutes";
+import { AquariumModeProvider } from "./context/AquariumModeContext";
 import { EndpointProvider } from "./context/EndpointContext";
 import { ThemeProvider } from "./context/ThemeContext";
 
-// Mock all page components to avoid their complex dependencies
-vi.mock("./App", () => ({
-  default: () => <div data-testid="app-page">App Page</div>,
+vi.mock("./components/Visualization/Aquarium", () => ({ Aquarium: () => null }));
+vi.mock("./components/Visualization/FishPreview", () => ({
+  FishPreviewCanvas: () => null,
+  FishPreview: () => null,
 }));
 
-vi.mock("./components/Config/ConfigPage", () => ({
-  ConfigPage: () => <div data-testid="config-page">Config Page</div>,
-}));
-
-vi.mock("./components/DeadFish/DeadFishPage", () => ({
-  DeadFishPage: () => <div data-testid="deadfish-page">Dead Fish Page</div>,
-}));
-
-vi.mock("./components/Brand/BrandPage", () => ({
-  BrandPage: () => <div data-testid="brand-page">Brand Page</div>,
-}));
-
-// Import the mocked components
-import App from "./App";
-import { ConfigPage } from "./components/Config/ConfigPage";
-import { DeadFishPage } from "./components/DeadFish/DeadFishPage";
-import { BrandPage } from "./components/Brand/BrandPage";
-
-// Mock localStorage for EndpointProvider
-interface LocalStorageMock {
-  getItem: Mock<(key: string) => string | null>;
-  setItem: Mock<(key: string, value: string) => void>;
-  removeItem: Mock<(key: string) => void>;
-  clear: Mock<() => void>;
+function CurrentLocation() {
+  const { pathname, hash, search } = useLocation();
+  return <span data-testid="location">{pathname + search + hash}</span>;
 }
 
-const localStorageMock: LocalStorageMock = {
-  getItem: vi.fn(() => null),
-  setItem: vi.fn(),
-  removeItem: vi.fn(),
-  clear: vi.fn(),
-};
-Object.defineProperty(window, "localStorage", { value: localStorageMock });
-
-// Helper component that mirrors the routing structure in main.tsx
-function TestApp({ initialRoute = "/" }: { initialRoute?: string }): React.ReactElement {
-  return (
-    <MemoryRouter initialEntries={[initialRoute]}>
+function openPage(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
       <ThemeProvider>
         <EndpointProvider>
-          <Routes>
-            <Route path="/" element={<App />} />
-            <Route path="/config" element={<ConfigPage />} />
-            <Route path="/deadfish" element={<DeadFishPage />} />
-            <Route path="/brand" element={<BrandPage />} />
-          </Routes>
+          <AquariumModeProvider>
+            <AppRoutes />
+            <CurrentLocation />
+          </AquariumModeProvider>
         </EndpointProvider>
       </ThemeProvider>
     </MemoryRouter>
   );
 }
 
-describe("Application Routing", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    localStorageMock.getItem.mockReturnValue(null);
-  });
-
-  describe("Route Configuration", () => {
-    it("renders App component at root path '/'", () => {
-      render(<TestApp initialRoute="/" />);
-
-      expect(screen.getByTestId("app-page")).toBeInTheDocument();
-      expect(screen.getByText("App Page")).toBeInTheDocument();
-    });
-
-    it("renders ConfigPage at '/config' path", () => {
-      render(<TestApp initialRoute="/config" />);
-
-      expect(screen.getByTestId("config-page")).toBeInTheDocument();
-      expect(screen.getByText("Config Page")).toBeInTheDocument();
-    });
-
-    it("renders DeadFishPage at '/deadfish' path", () => {
-      render(<TestApp initialRoute="/deadfish" />);
-
-      expect(screen.getByTestId("deadfish-page")).toBeInTheDocument();
-      expect(screen.getByText("Dead Fish Page")).toBeInTheDocument();
-    });
-
-    it("renders BrandPage at '/brand' path", () => {
-      render(<TestApp initialRoute="/brand" />);
-
-      expect(screen.getByTestId("brand-page")).toBeInTheDocument();
-      expect(screen.getByText("Brand Page")).toBeInTheDocument();
-    });
-
-    it("does not render other pages when on root path", () => {
-      render(<TestApp initialRoute="/" />);
-
-      expect(screen.getByTestId("app-page")).toBeInTheDocument();
-      expect(screen.queryByTestId("config-page")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("deadfish-page")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("brand-page")).not.toBeInTheDocument();
-    });
-
-    it("does not render other pages when on config path", () => {
-      render(<TestApp initialRoute="/config" />);
-
-      expect(screen.getByTestId("config-page")).toBeInTheDocument();
-      expect(screen.queryByTestId("app-page")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("deadfish-page")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("brand-page")).not.toBeInTheDocument();
-    });
-  });
-
-  describe("Unknown Routes", () => {
-    it("renders nothing for unknown route", () => {
-      render(<TestApp initialRoute="/unknown-route" />);
-
-      expect(screen.queryByTestId("app-page")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("config-page")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("deadfish-page")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("brand-page")).not.toBeInTheDocument();
-    });
-
-    it("renders nothing for nested unknown route", () => {
-      render(<TestApp initialRoute="/config/unknown" />);
-
-      expect(screen.queryByTestId("config-page")).not.toBeInTheDocument();
-    });
-  });
-
-  describe("EndpointProvider Integration", () => {
-    it("provides endpoint context to routed components", () => {
-      // EndpointProvider should initialize without errors
-      expect(() => {
-        render(<TestApp initialRoute="/" />);
-      }).not.toThrow();
-    });
-
-    it("loads endpoints from localStorage on mount", () => {
-      render(<TestApp initialRoute="/" />);
-
-      expect(localStorageMock.getItem).toHaveBeenCalledWith("aquarium-endpoints");
-    });
-
-    it("handles existing endpoints in localStorage", () => {
-      const mockEndpoints = [
-        {
-          id: "1",
-          url: "https://api.example.com",
-          description: "Test API",
-          color: { h: 180, s: 70, l: 50 },
-        },
-      ];
-      localStorageMock.getItem.mockReturnValue(JSON.stringify(mockEndpoints));
-
-      expect(() => {
-        render(<TestApp initialRoute="/" />);
-      }).not.toThrow();
-    });
-
-    it("handles malformed localStorage data gracefully", () => {
-      localStorageMock.getItem.mockReturnValue("invalid json");
-
-      // Should throw since JSON.parse will fail
-      expect(() => {
-        render(<TestApp initialRoute="/" />);
-      }).toThrow();
-    });
-  });
-
-  describe("Route Transitions", () => {
-    it("each route is independent and renders correctly", () => {
-      // Test each route renders independently
-      const routes = [
-        { path: "/", testId: "app-page" },
-        { path: "/config", testId: "config-page" },
-        { path: "/deadfish", testId: "deadfish-page" },
-        { path: "/brand", testId: "brand-page" },
-      ];
-
-      routes.forEach(({ path, testId }) => {
-        const { unmount } = render(<TestApp initialRoute={path} />);
-        expect(screen.getByTestId(testId)).toBeInTheDocument();
-        unmount();
-      });
-    });
-  });
+afterEach(() => {
+  localStorage.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
-describe("Application Structure", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    localStorageMock.getItem.mockReturnValue(null);
+describe("Tank and Settings", () => {
+  it.each([
+    ["/config", "/settings"],
+    ["/deadfish", "/settings?status=down"],
+    ["/brand", "/settings#appearance"],
+  ])("redirects %s into the single Settings page", async (old, current) => {
+    openPage(old);
+    await screen.findByRole("heading", { name: "Settings" });
+    expect(screen.getByTestId("location").textContent).toBe(current);
+    for (const name of ["Endpoints", "Tank display", "Appearance", "About"]) {
+      expect(screen.getByRole("region", { name })).toBeVisible();
+    }
+    expect(screen.getByRole("button", { name: "Appearance" }))
+      .toHaveAttribute("aria-expanded", String(old === "/brand"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("has BrowserRouter at the top level (verified by MemoryRouter working)", () => {
-    // MemoryRouter is used in tests as a substitute for BrowserRouter
-    // If routing works, the structure is correct
-    render(<TestApp initialRoute="/" />);
-    expect(screen.getByTestId("app-page")).toBeInTheDocument();
+  it("links from the empty tank directly to a draft that survives section changes", async () => {
+    openPage("/");
+    fireEvent.click(await screen.findByRole("link", { name: "Add an endpoint" }));
+    const url = await screen.findByLabelText("Endpoint URL");
+    expect(url).toBeVisible();
+    fireEvent.change(url, { target: { value: "https://shop.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Import CSV" }));
+    expect(url).not.toBeVisible();
+    expect(screen.getByLabelText("Choose CSV file")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Appearance" }));
+    expect(await screen.findByText("Theme colors")).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "Endpoints" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add endpoint" }));
+    expect(url).toBeVisible();
+    expect(url).toHaveValue("https://shop.test");
   });
 
-  it("wraps routes with EndpointProvider", () => {
-    // The fact that we can render without errors means EndpointProvider is working
-    expect(() => {
-      render(<TestApp initialRoute="/config" />);
-    }).not.toThrow();
+  it("filters active failures from the tank, retaining monitoring and display preferences", async () => {
+    const ping = vi.fn().mockResolvedValueOnce(new Response("OK")).mockRejectedValueOnce(new Error("Offline"));
+    vi.stubGlobal("fetch", ping);
+    localStorage.setItem("aquarium-endpoints", JSON.stringify([
+      { id: "1", url: "https://store.test", description: "Store" },
+      { id: "2", url: "https://orders.test", description: "Orders" },
+    ]));
+    openPage("/");
+    fireEvent.click(await screen.findByRole("link", { name: "1 failing" }));
+    expect(await screen.findByRole("button", { name: "Failing 1" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Orders")).toBeVisible();
+    expect(screen.queryByText("Store")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All 2" }));
+    expect(await screen.findByText("Store")).toBeVisible();
+    fireEvent.click(screen.getByRole("switch", { name: "Show endpoint names" }));
+    fireEvent.click(screen.getByLabelText("Super Realistic"));
+    fireEvent.click(screen.getByRole("link", { name: "Back to tank" }));
+    expect(await screen.findByRole("button", { name: "Names" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Super Realistic")).toBeChecked();
+    expect(screen.getByRole("link", { name: "1 failing" })).toBeVisible();
+    expect(ping).toHaveBeenCalledTimes(2);
   });
 
-  it("has exactly 4 routes configured", () => {
-    // Verify each of the 4 expected routes works
-    const expectedRoutes = ["/", "/config", "/deadfish", "/brand"];
+  it("restores a selected species after reload and saves switching back to Random", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("OK")));
+    const page = openPage("/settings#add");
+    const picker = await screen.findByRole("combobox", { name: "Fish type" });
+    expect(picker).toHaveValue("random");
+    fireEvent.change(screen.getByLabelText("Endpoint URL"), { target: { value: "https://shop.test" } });
+    fireEvent.change(picker, { target: { value: "pufferfish" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save endpoint" }));
+    await screen.findByText("Endpoint added.");
+    const readEndpoint = () => JSON.parse(localStorage.getItem("aquarium-endpoints")!)[0];
+    const saved = readEndpoint();
+    expect(saved.fishType).toBe("pufferfish");
+    expect(saved.randomSpecies).toBe(assignRandomSpecies(saved.id));
+    page.unmount();
 
-    expectedRoutes.forEach((route) => {
-      const { unmount } = render(<TestApp initialRoute={route} />);
-      // Each route should render something (not empty)
-      const content = document.body.textContent;
-      expect(content).not.toBe("");
-      unmount();
-    });
+    openPage("/settings");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const edit = screen.getByRole("combobox", { name: "Edit fish type" });
+    expect(edit).toHaveValue("pufferfish");
+    fireEvent.change(edit, { target: { value: "random" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(readEndpoint()).toMatchObject({
+      id: saved.id, url: saved.url, fishType: "random", randomSpecies: saved.randomSpecies,
+    }));
+  });
+
+  it("keeps CSV rows added in the same millisecond independently removable", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1700000000000);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("OK")));
+    openPage("/settings");
+    fireEvent.click(await screen.findByRole("button", { name: "Import CSV" }));
+    const file = new File(["url,description\nhttps://a.test,A\nhttps://b.test,B"], "import.csv");
+    fireEvent.change(screen.getByLabelText("Choose CSV file"), { target: { files: [file] } });
+    await screen.findByText("Imported 2 endpoints");
+    const a = screen.getByRole("group", { name: "Actions for A" });
+    fireEvent.click(within(a).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(screen.queryByText("A")).toBeNull());
+    expect(screen.getByText("B")).toBeVisible();
+    expect(JSON.parse(localStorage.getItem("aquarium-endpoints")!)).toMatchObject([{ description: "B" }]);
   });
 });

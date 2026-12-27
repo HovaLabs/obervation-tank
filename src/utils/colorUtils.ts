@@ -1,4 +1,4 @@
-// Theme color descriptions for the brand page
+// Theme color descriptions for Appearance settings
 export const colorDescriptions: Record<string, string> = {
   "bg-primary": "Primary background",
   "bg-secondary": "Secondary background",

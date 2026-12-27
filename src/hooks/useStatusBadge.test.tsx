@@ -153,14 +153,13 @@ describe("useStatusBadge", () => {
       expect(typeof result.current.getStatusBadge).toBe("function");
     });
 
-    it("should return consistent function reference across renders", () => {
+    it("should keep returning the same badge across renders", () => {
       const { result, rerender } = renderHook(() => useStatusBadge());
-      const firstFn = result.current.getStatusBadge;
+      const firstBadge = result.current.getStatusBadge("any-id");
 
       rerender();
 
-      // Function reference may change if not memoized, but it should still work
-      expect(typeof result.current.getStatusBadge).toBe("function");
+      expect(result.current.getStatusBadge("any-id")).toEqual(firstBadge);
     });
   });
 
@@ -169,9 +168,9 @@ describe("useStatusBadge", () => {
       const { result } = renderHook(() => useStatusBadge());
       const badge = result.current.getStatusBadge("any-id");
 
-      expect(badge.type).toBe("span");
-      expect(badge.props.className).toBe("badge-pending");
-      expect(badge.props.children).toBe("Pending");
+      const span = render(badge).container.querySelector("span");
+      expect(span).toHaveClass("badge-pending");
+      expect(span).toHaveTextContent("Pending");
     });
 
     it("should return a span element for ok status", () => {
@@ -186,9 +185,9 @@ describe("useStatusBadge", () => {
       const { result } = renderHook(() => useStatusBadge());
       const badge = result.current.getStatusBadge("endpoint-1");
 
-      expect(badge.type).toBe("span");
-      expect(badge.props.className).toBe("badge-ok");
-      expect(badge.props.children).toBe("OK");
+      const span = render(badge).container.querySelector("span");
+      expect(span).toHaveClass("badge-ok");
+      expect(span).toHaveTextContent("OK");
     });
 
     it("should return a span element for error status", () => {
@@ -204,9 +203,9 @@ describe("useStatusBadge", () => {
       const { result } = renderHook(() => useStatusBadge());
       const badge = result.current.getStatusBadge("endpoint-1");
 
-      expect(badge.type).toBe("span");
-      expect(badge.props.className).toBe("badge-error");
-      expect(badge.props.children).toBe("Error");
+      const span = render(badge).container.querySelector("span");
+      expect(span).toHaveClass("badge-error");
+      expect(span).toHaveTextContent("Error");
     });
   });
 });

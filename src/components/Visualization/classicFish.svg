@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1536" viewBox="0 0 60 48">
+  <!-- Each 20 by 16 tile is a side projection of the original unposed mesh. -->
+  <g id="blue-tang">
+    <path fill="#1264f5" d="M0 0h20v16H0z"/>
+    <path fill="#2d9eff" d="M0 8Q6 11 14 8L11 16H0Z"/>
+    <path fill="#091633" d="M4.3 6.8Q6.8 2.8 10 3.4L16 5V10L12 8.7Q9.5 8.7 8 6.5Q7 5.1 4.3 6.8"/>
+    <path fill="#147aff" d="M8.1 5.4Q11.2 4.4 12.1 6.3Q12.3 7.8 10.2 7.1Q9 6.6 8.1 5.4"/>
+    <path fill="#ffda16" d="M12.3 7.8L19 3V13Z"/>
+    <ellipse fill="#76d6ff" cx="4.38" cy="6.91" rx=".68" ry=".63"/>
+  </g>
+  <g id="yellow-tang" transform="translate(20)">
+    <path fill="#ffdf08" d="M0 0h20v16H0z"/>
+    <path fill="#fff044" d="M0 0H19V4L12 5Q5 4 0 7Z"/>
+    <path fill="#ffb606" d="M0 9Q9 12 15 8L20 13V16H0Z"/>
+    <path fill="#fffde6" d="M11.7 7.9L13.8 7.54L14.7 7.8L13.8 8.14Z"/>
+  </g>
+  <g id="butterflyfish" transform="translate(0 16)">
+    <path fill="#fff9e7" d="M0 0h20v16H0z"/>
+    <path fill="none" stroke="#a47755" stroke-width=".19" d="M6 2L8 7L5.5 13M7 2L9 7L6.5 13M8 2L10 7L7.5 13M9 2L11 7L8.5 13"/>
+    <path fill="#ffcb13" d="M0 0H20V16H0V13Q9 13 10 7L9 3L0 4Z"/>
+    <path fill="#141623" d="M5.3 2Q2.8 6 4.4 12L5.9 13Q4.3 7 6.8 2Z"/>
+    <circle fill="#fff9e7" cx="11.4" cy="5.44" r="1.46"/>
+    <circle fill="#121528" cx="11.4" cy="5.44" r="1.17"/>
+    <ellipse fill="#ffdf70" cx="4.38" cy="6.91" rx=".68" ry=".63"/>
+  </g>
+  <g id="royal-gramma" transform="translate(20 16)">
+    <path fill="#ffca0b" d="M0 0h20v16H0z"/>
+    <path fill="#ffa310" d="M0 10Q13 9 20 11V16H0Z"/>
+    <path fill="#8022d8" d="M0 0H10L9 5L9.8 6L8.8 7L9.6 8L8.5 9L9.2 10L8 12V16H0Z"/>
+    <path fill="#b249ee" d="M0 7L4 9L8.5 9L9.2 10L8 12V16H0Z"/>
+    <path fill="#271444" d="M1 9L4.3 6.55L7.6 5.6L4.7 7.24Z"/>
+    <circle fill="#251437" cx="8.6" cy="3.2" r=".42"/>
+    <ellipse fill="#ef92ff" cx="4.38" cy="6.91" rx=".68" ry=".63"/>
+  </g>
+  <g id="pufferfish" transform="translate(40)">
+    <path fill="#ffb21a" d="M0 0H20V16H0Z"/>
+    <path fill="#f4870e" d="M0 0H20V5L13 7Q8 3 0 6Z"/>
+    <path fill="#ffdf4a" d="M0 7Q6 9 14 6L13 13H0Z"/>
+    <path fill="#fff6d5" d="M0 8Q6 10.1 14 7.5V16H0Z"/>
+    <path fill="#ffc508" d="M13.8 7.8L19 3V13Z"/>
+    <path fill="#e67600" d="M14 7.8L19 6V9.5Z"/>
+    <g fill="#492724">
+      <circle cx="4.8" cy="4.7" r=".35"/>
+      <circle cx="6.5" cy="3.7" r=".51"/>
+      <circle cx="6.4" cy="5.9" r=".48"/>
+      <circle cx="5.8" cy="7.6" r=".29"/>
+      <circle cx="8.2" cy="5" r=".43"/>
+      <circle cx="8.2" cy="7" r=".56"/>
+      <circle cx="9.3" cy="3.4" r=".36"/>
+      <circle cx="10.4" cy="5.6" r=".6"/>
+      <circle cx="10" cy="7.7" r=".3"/>
+      <circle cx="12" cy="7" r=".46"/>
+      <circle cx="13.7" cy="7.8" r=".26"/>
+    </g>
+    <ellipse fill="#fff0a4" cx="4.38" cy="6.91" rx=".91" ry=".83"/>
+  </g>
+  <g id="angelfish" transform="translate(40 16)">
+    <path fill="#e2f5fb" d="M0 0H20V16H0Z"/>
+    <path fill="#91bbd4" d="M0 0H20V6L13 5L6 4L0 7ZM0 11L9 10L14 8L20 12V16H0Z"/>
+    <path fill="#202437" d="M3 2L4.9 3L5.3 12L4.1 11ZM6.7 0L9 0L8.4 7L8.7 15L7.6 14L6.6 7ZM11 0H13L12.3 7L13 13L11 16L10.4 8ZM14.1 4L15.8 4L15.2 8L15.8 12H14L14.5 8Z"/>
+    <path fill="#ff8116" d="M0 0H8L6 5L4 5.5L2 8H0Z"/>
+    <path fill="#ffbe30" d="M0 0H6.3L4.5 4.6L2 7H0Z"/>
+    <ellipse fill="#ffbc39" cx="4.38" cy="6.91" rx=".79" ry=".72"/>
+  </g>
+  <g id="lionfish" transform="translate(0 32)">
+    <!-- Cut the dorsal rays and the paired fin fans from the rig's broad fins. -->
+    <clipPath id="rays">
+      <path d="M0 0H4L6 2.55L6.2 3.8L7 2.4L7.2 3.6L8.4 2.15L8.3 3.45L9.6 1.8L9.3 3.56L11 1.9L10.4 3.84L12.4 2.2L11.6 4.12L14.3 2.8L12.85 4.65L15 3L20 3V11H14.5V16H0Z"/>
+    </clipPath>
+    <g clip-path="url(#rays)">
+      <path fill="#fff2ce" d="M0 0H20V16H0Z"/>
+      <path fill="#dc371c" d="M0 0H3L4 7L2 10L1 9L3 7L1 5H0ZM3 0H5L5.2 7L3 11L2.5 10L4.4 7ZM5.5 0H7L7.4 8L5.4 13H4.2L6.1 8ZM8 0H10L9.6 7L8.8 15H7L8.5 8ZM11 0H13L12 7L12.7 14H11L10.7 8ZM14 0H15L13.8 8L15.2 15H14L12.9 8ZM15.6 0H17L16 8L17 15H16L15 8Z"/>
+      <path fill="none" stroke="#86182b" stroke-width=".27" d="M4 3L4.9 7L3 10M5 3L5.7 8L3.8 12M7.4 2L8 8L6 14M10.5 2L10 7L9.6 13M13 4L12.5 8L13.7 13M15.7 5L15.4 8L15.7 11M17 5L16.5 8L17 11"/>
+      <ellipse fill="#ffb450" cx="4.38" cy="6.91" rx=".74" ry=".69"/>
+    </g>
+    <path fill="#a71d2b" d="M14.5 13.45L19.7 11.35L18 12.73L19.5 12.5L17.8 13.15L19.2 13.5L17.45 13.55L18.8 14.3L17.1 14L17.9 15.6Z"/>
+    <path fill="#ffe9cc" d="M15.5 13.4L19.65 11.4L17.5 12.8L19.5 12.5L17.25 13.15L19.2 13.5L17.1 13.45L18.8 14.3L16.9 13.8L17.9 15.6Z"/>
+  </g>
+  <g id="parrotfish" transform="translate(20 32)">
+    <path fill="#09dbbb" d="M0 0H20V16H0Z"/>
+    <path fill="#038bab" d="M0 0H20V5L13 6Q7 4 0 6ZM0 11L8 10L14 8L20 11V16H0Z"/>
+    <path fill="#2d6ab7" d="M6 0H17L12 4L6 3ZM6 13L12 11L17 13V16H6Z"/>
+    <path fill="#ff6091" d="M1 8L4 7.8L6 5L7 5.2L5 8.2L1 8.6ZM2 9L5 8.7L7 7L6 9L3 10ZM2 6L5 4.3L5.5 4.8L3 6.7ZM13.2 7.8L18 4L16 7.8L18 12Z"/>
+    <g fill="none" stroke="#04a3b4" stroke-width=".2">
+      <path id="scales" d="M6.9 4.5q1.2 .7 0 1.4 1.2 .7 0 1.4 1.2 .7 0 1.4 1.2 .7 0 1.4 1.2 .7 0 1.4"/>
+      <use href="#scales" x="1.2" y="-.7"/>
+      <use href="#scales" x="2.4"/>
+      <use href="#scales" x="3.6" y="-.7"/>
+      <use href="#scales" x="4.8"/>
+    </g>
+    <path fill="#fff5ce" d="M0 7.5L2.5 8L2.9 10H0Z"/>
+    <ellipse fill="#ffd13c" cx="4.38" cy="6.91" rx=".74" ry=".69"/>
+  </g>
+  <g id="firefish" transform="translate(40 32)">
+    <path fill="#fff8ee" d="M0 0H20V16H0Z"/>
+    <path fill="#ffc94e" d="M0 0H10L8 4L4 5L0 8Z"/>
+    <path fill="#ffd4bd" d="M0 10L7 9L9 6L14 7V16H0Z"/>
+    <path fill="#ff912c" d="M8 0H20V16H6L8 10L10 8L9 5Z"/>
+    <path fill="#ff3926" d="M10 0H20V16H8L9 11L11 8L10 5Z"/>
+    <path fill="#ce1138" d="M12 0H20V16H10L13.5 8L12 6Z"/>
+    <path fill="#f9571b" d="M14 8L19 4L16 8L19 12Z"/>
+    <path fill="#dd4375" d="M1 8L4.4 6.5L6 6.7L4.7 7.3Z"/>
+    <ellipse fill="#ff9c2e" cx="4.38" cy="6.91" rx=".74" ry="1.26"/>
+  </g>
+  <!-- Palette for the mesh's eyes, catchlights, mouth and fin borders. -->
+  <path fill="#080910" d="M0 0h2v2H0z"/>
+  <path fill="white" d="M2 0h2v2H2z"/>
+  <path fill="#10172a" d="M4 0h2v2H4z"/>
+  <path fill="#ed9006" d="M6 0h2v2H6z"/>
+  <path fill="#b72f2c" d="M8 0h2v2H8z"/>
+  <path fill="#ff406a" d="M10 0h2v2H10z"/>
+  <path fill="#771233" d="M12 0h2v2H12z"/>
+  <path fill="#ff9c2e" d="M14 0h2v2H14z"/>
+</svg>

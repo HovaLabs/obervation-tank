@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, Mock, vi } from "vitest";
 import { Endpoint, EndpointStatus } from "../../context/EndpointContext";
-import { RGBTuple } from "../../utils/colorUtils";
+import { hslToRgb, RGBTuple } from "../../utils/colorUtils";
 import { EndpointList } from "./EndpointList";
 
 // Mock the hooks
@@ -16,14 +16,20 @@ vi.mock("../../hooks/useStatusBadge", () => ({
 // Mock FishPreview to avoid Three.js/WebGL issues in tests
 vi.mock("../Visualization/FishPreview", () => ({
   FishPreview: ({
+    id,
     color,
+    fishType,
     hasError,
   }: {
+    id: string;
     color: RGBTuple;
+    fishType?: Endpoint["fishType"];
     hasError?: boolean;
   }) => (
     <div
       data-testid="fish-preview"
+      data-id={id}
+      data-type={fishType}
       data-color={JSON.stringify(color)}
       data-error={hasError}
     >
@@ -76,7 +82,7 @@ describe("EndpointList", () => {
       removeAllEndpoints: vi.fn(),
       updateEndpoint: vi.fn(),
       pingEndpoint: vi.fn(),
-      hslToRgb: vi.fn(() => [1, 0.5, 0] as RGBTuple),
+      hslToRgb: vi.fn(hslToRgb),
     };
 
     mockStatusBadge = {
@@ -87,15 +93,11 @@ describe("EndpointList", () => {
 
     (useEndpoints as Mock).mockReturnValue(mockEndpointsContext);
     (useStatusBadge as Mock).mockReturnValue(mockStatusBadge);
-
-    // Mock window.confirm
-    vi.spyOn(window, "confirm").mockImplementation(() => true);
   });
 
   it("renders empty state when no endpoints", () => {
     render(<EndpointList />);
 
-    expect(screen.getByText("Monitored Endpoints (0)")).toBeInTheDocument();
     expect(screen.getByText(/No endpoints configured yet/)).toBeInTheDocument();
   });
 
@@ -105,7 +107,7 @@ describe("EndpointList", () => {
     expect(
       screen.queryByPlaceholderText("Search endpoints...")
     ).not.toBeInTheDocument();
-    expect(screen.queryByText("Delete All")).not.toBeInTheDocument();
+    expect(screen.queryByText("Delete all endpoints")).not.toBeInTheDocument();
   });
 
   it("renders endpoint list with correct count", () => {
@@ -117,7 +119,7 @@ describe("EndpointList", () => {
 
     render(<EndpointList />);
 
-    expect(screen.getByText("Monitored Endpoints (2)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All 2", pressed: true })).toBeInTheDocument();
     expect(screen.getByText("API 1")).toBeInTheDocument();
     expect(screen.getByText("API 2")).toBeInTheDocument();
   });
@@ -133,7 +135,63 @@ describe("EndpointList", () => {
     expect(
       screen.getByPlaceholderText("Search endpoints...")
     ).toBeInTheDocument();
-    expect(screen.getByText("Delete All")).toBeInTheDocument();
+    expect(screen.getByText("Delete all endpoints")).toBeInTheDocument();
+  });
+
+  it("combines the failing filter with search and counts a retry as failing", () => {
+    mockEndpointsContext.endpoints = [
+      createTestEndpoint({ id: "1", url: "https://api.example.com/health", description: "API" }),
+      createTestEndpoint({ id: "2", url: "https://app.example.com/", description: "App" }),
+      createTestEndpoint({ id: "3", url: "https://static.example.com/", description: "Static" }),
+    ];
+    mockEndpointsContext.endpointStatuses = {
+      "1": { status: "error", lastChecked: null, error: "Offline" },
+      "2": { status: "pending", lastChecked: null, error: "Timed out" },
+      "3": { status: "ok", lastChecked: null },
+    };
+    const change = vi.fn();
+    const { rerender } = render(<EndpointList onFailingChange={change} />);
+    fireEvent.click(screen.getByRole("button", { name: "Failing 2", pressed: false }));
+    expect(change).toHaveBeenCalledWith(true);
+    rerender(<EndpointList failingOnly onFailingChange={change} />);
+    expect(screen.queryByText("Static")).not.toBeInTheDocument();
+    expect(screen.getByText("App")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "api" } });
+    expect(screen.getByText("API")).toBeInTheDocument();
+    expect(screen.queryByText("App")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Failing 2", pressed: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "All 3" }));
+    expect(change).toHaveBeenLastCalledWith(false);
+  });
+
+  it("distinguishes checks in progress from a healthy tank in the failing filter", () => {
+    mockEndpointsContext.endpoints = [createTestEndpoint({ id: "1", url: "https://example.test" })];
+    const { rerender } = render(<EndpointList failingOnly />);
+    expect(screen.getByRole("status")).toHaveTextContent("Checking endpoints");
+    mockEndpointsContext.endpointStatuses["1"] = { status: "pending", lastChecked: null };
+    rerender(<EndpointList failingOnly />);
+    expect(screen.getByRole("status")).toHaveTextContent("Checking endpoints");
+    mockEndpointsContext.endpointStatuses["1"] = { status: "ok", lastChecked: null };
+    rerender(<EndpointList failingOnly />);
+    expect(screen.getByRole("status")).toHaveTextContent("No endpoints are failing.");
+  });
+
+  it("keeps a recovered endpoint and its draft in the failing list until the edit is finished", () => {
+    mockEndpointsContext.endpoints = [createTestEndpoint({ id: "1", url: "https://example.test" })];
+    mockEndpointsContext.endpointStatuses["1"] = { status: "error", lastChecked: null, error: "Offline" };
+    const { rerender } = render(<EndpointList failingOnly />);
+    fireEvent.click(screen.getByTitle("Edit endpoint"));
+    const name = screen.getByLabelText("Edit endpoint name");
+    fireEvent.change(name, { target: { value: "Draft" } });
+    mockEndpointsContext.endpointStatuses["1"] = { status: "ok", lastChecked: null };
+    rerender(<EndpointList failingOnly />);
+    expect(screen.getByRole("button", { name: "Failing 0" })).toBeInTheDocument();
+    expect(name).toHaveValue("Draft");
+    expect(name).toHaveFocus();
+    fireEvent.click(screen.getByText("Save"));
+    expect(mockEndpointsContext.updateEndpoint).toHaveBeenCalledWith("1", expect.objectContaining({ description: "Draft" }));
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toHaveFocus();
   });
 
   it("filters endpoints by URL", () => {
@@ -206,16 +264,15 @@ describe("EndpointList", () => {
 
     render(<EndpointList />);
 
-    fireEvent.click(screen.getByText("Delete All"));
+    fireEvent.click(screen.getByText("Delete all endpoints"));
 
-    expect(window.confirm).toHaveBeenCalledWith(
-      "Delete all 1 endpoint? This cannot be undone."
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Delete all 1 endpoint? This cannot be undone.");
+    expect(mockEndpointsContext.removeAllEndpoints).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Delete all" }));
     expect(mockEndpointsContext.removeAllEndpoints).toHaveBeenCalled();
   });
 
   it("does not call removeAllEndpoints when Delete All is cancelled", () => {
-    (window.confirm as Mock).mockReturnValue(false);
     mockEndpointsContext.endpoints = [
       createTestEndpoint({ id: "1", url: "https://api.example.com/health", description: "API 1" }),
     ];
@@ -223,12 +280,23 @@ describe("EndpointList", () => {
 
     render(<EndpointList />);
 
-    fireEvent.click(screen.getByText("Delete All"));
-
+    fireEvent.click(screen.getByText("Delete all endpoints"));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(mockEndpointsContext.removeAllEndpoints).not.toHaveBeenCalled();
   });
 
-  it("uses correct plural form in delete confirmation", () => {
+  it("requires a fresh confirmation if an endpoint is added before deletion", () => {
+    mockEndpointsContext.endpoints = [createTestEndpoint({ id: "1", url: "https://example.test" })];
+    const { rerender } = render(<EndpointList />);
+    fireEvent.click(screen.getByText("Delete all endpoints"));
+    mockEndpointsContext.endpoints.push(createTestEndpoint({ id: "2", url: "https://other.test" }));
+    rerender(<EndpointList />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(mockEndpointsContext.removeAllEndpoints).not.toHaveBeenCalled();
+  });
+
+  it("confirms the full count even when search only shows one row", () => {
     mockEndpointsContext.endpoints = [
       createTestEndpoint({ id: "1", url: "https://api.example.com/health", description: "API 1" }),
       createTestEndpoint({ id: "2", url: "https://api.example.com/status", description: "API 2", color: "hsl(240, 80%, 50%)" }),
@@ -237,11 +305,13 @@ describe("EndpointList", () => {
 
     render(<EndpointList />);
 
-    fireEvent.click(screen.getByText("Delete All"));
-
-    expect(window.confirm).toHaveBeenCalledWith(
-      "Delete all 2 endpoints? This cannot be undone."
-    );
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "API 1" } });
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(screen.getByText("Delete all endpoints"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Delete all 2 endpoints? This cannot be undone.");
+    fireEvent.keyDown(screen.getByText("Delete all"), { key: "Escape" });
+    expect(screen.getByText("Delete all endpoints")).toHaveFocus();
+    expect(mockEndpointsContext.removeAllEndpoints).not.toHaveBeenCalled();
   });
 
   it("calls pingEndpoint when Ping button is clicked", () => {
@@ -284,7 +354,7 @@ describe("EndpointList", () => {
       screen.getByPlaceholderText("https://api.example.com/health")
     ).toBeInTheDocument();
     expect(
-      screen.getByPlaceholderText("Description (optional)")
+      screen.getByLabelText("Edit endpoint name")
     ).toBeInTheDocument();
     expect(screen.getByText("Save")).toBeInTheDocument();
     expect(screen.getByText("Cancel")).toBeInTheDocument();
@@ -303,13 +373,42 @@ describe("EndpointList", () => {
     const urlInput = screen.getByPlaceholderText(
       "https://api.example.com/health"
     ) as HTMLInputElement;
-    const descInput = screen.getByPlaceholderText(
-      "Description (optional)"
-    ) as HTMLInputElement;
+    const descInput = screen.getByLabelText("Edit endpoint name") as HTMLInputElement;
 
     expect(urlInput.value).toBe("https://api.example.com/health");
     expect(descInput.value).toBe("My API");
+    expect(screen.getByRole("combobox", { name: "Edit fish type" })).toHaveDisplayValue("Random");
   });
+
+  it("previews fish type changes and restores the original selection on cancel", () => {
+    mockEndpointsContext.endpoints = [
+      createTestEndpoint({ id: "1", url: "https://shop.test", fishType: "yellowTang" }),
+    ];
+    render(<EndpointList />);
+    const preview = screen.getByTestId("fish-preview");
+    expect(preview).toHaveAttribute("data-type", "yellowTang");
+    fireEvent.click(screen.getByTitle("Edit endpoint"));
+    const select = screen.getByRole("combobox", { name: "Edit fish type" });
+    expect(select).toHaveValue("yellowTang");
+    fireEvent.change(select, { target: { value: "royalGramma" } });
+    expect(preview).toHaveAttribute("data-type", "royalGramma");
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(mockEndpointsContext.updateEndpoint).not.toHaveBeenCalled();
+    expect(preview).toHaveAttribute("data-type", "yellowTang");
+  });
+
+  it.each(["random", "butterflyfish", "pufferfish", "angelfish", "lionfish", "parrotfish", "firefish"])(
+    "saves a changed fish type of %s", fishType => {
+      mockEndpointsContext.endpoints = [
+        createTestEndpoint({ id: "1", url: "https://shop.test", fishType: "clownfish" }),
+      ];
+      render(<EndpointList />);
+      fireEvent.click(screen.getByTitle("Edit endpoint"));
+      fireEvent.change(screen.getByLabelText("Edit fish type"), { target: { value: fishType } });
+      fireEvent.click(screen.getByText("Save"));
+      expect(mockEndpointsContext.updateEndpoint).toHaveBeenCalledWith("1", expect.objectContaining({ fishType }));
+    },
+  );
 
   it("cancels editing and restores view mode", () => {
     mockEndpointsContext.endpoints = [
@@ -340,7 +439,7 @@ describe("EndpointList", () => {
     const urlInput = screen.getByPlaceholderText(
       "https://api.example.com/health"
     );
-    const descInput = screen.getByPlaceholderText("Description (optional)");
+    const descInput = screen.getByLabelText("Edit endpoint name");
 
     fireEvent.change(urlInput, {
       target: { value: "https://api.new.com/status" },
@@ -351,6 +450,7 @@ describe("EndpointList", () => {
     expect(mockEndpointsContext.updateEndpoint).toHaveBeenCalledWith("1", {
       url: "https://api.new.com/status",
       description: "Updated API",
+      fishType: "random",
       color: "hsl(120, 80%, 50%)",
     });
   });
@@ -442,6 +542,29 @@ describe("EndpointList", () => {
     expect(mockEndpointsContext.hslToRgb).toHaveBeenCalled();
   });
 
+  it("keeps the same fish belly-up on retry and updates its accent while editing", () => {
+    mockEndpointsContext.endpoints = [
+      createTestEndpoint({ id: "reef-1", url: "https://example.test" }),
+    ];
+    mockEndpointsContext.endpointStatuses = {
+      "reef-1": { status: "pending", lastChecked: null, error: "Offline" },
+    };
+    (useEndpoints as Mock).mockReturnValue(mockEndpointsContext);
+    const { rerender } = render(<EndpointList />);
+    const preview = screen.getByTestId("fish-preview");
+    expect(preview).toHaveAttribute("data-id", "reef-1");
+    expect(preview).toHaveAttribute("data-error", "true");
+
+    fireEvent.click(screen.getByTitle("Edit endpoint"));
+    fireEvent.change(screen.getByLabelText("Edit fish color"), { target: { value: "#0000ff" } });
+    expect(preview).toHaveAttribute("data-color", "[0,0,1]");
+
+    mockEndpointsContext.endpointStatuses["reef-1"] = { status: "ok", lastChecked: null };
+    rerender(<EndpointList />);
+    expect(preview).toHaveAttribute("data-error", "false");
+    expect(preview).toHaveAttribute("data-id", "reef-1");
+  });
+
   it("displays endpoint URL", () => {
     mockEndpointsContext.endpoints = [
       createTestEndpoint({ id: "1", url: "https://api.example.com/health" }),
@@ -525,8 +648,10 @@ describe("EndpointList", () => {
     // First endpoint should be in edit mode
     expect(screen.getByText("Save")).toBeInTheDocument();
 
-    // Second endpoint should still have Edit button
-    expect(screen.getByTitle("Edit endpoint")).toBeInTheDocument();
+    expect(editButtons[1]).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole("form"), { key: "Escape" });
+    expect(editButtons[1]).toBeEnabled();
+    expect(editButtons[0]).toHaveFocus();
   });
 
   it("clears search when all text is removed", () => {

@@ -1,4 +1,5 @@
-import { createContext, use, useState, useEffect, useCallback, useOptimistic, useTransition, ReactNode } from "react";
+import { createContext, use, useState, useRef, useEffect, useCallback, useOptimistic, useTransition, ReactNode } from "react";
+import { assignRandomSpecies, fishTypeOptions, species, type FishType, type Species } from "../components/Visualization/fishSpecies";
 import { generateRandomColor, hslToRgb, RGBTuple } from "../utils/colorUtils";
 
 // Type definitions
@@ -18,9 +19,13 @@ export interface Endpoint {
   url: string;
   description: string;
   color: string;
+  fishType?: FishType;
+  randomSpecies?: Species;
   createdAt: string;
   credentials: Credentials | null;
 }
+
+type EndpointUpdates = Partial<Pick<Endpoint, "url" | "description" | "color" | "fishType">>;
 
 export interface EndpointStatus {
   status: "pending" | "ok" | "error";
@@ -40,10 +45,10 @@ export interface EndpointContextValue {
   endpointStatuses: Record<string, EndpointStatus>;
   errorInfo: ErrorInfo | null;
   isPinging: boolean;
-  addEndpoint: (url: string, description?: string, credentials?: Credentials | null) => Endpoint;
+  addEndpoint: (url: string, description?: string, credentials?: Credentials | null, fishType?: FishType) => Endpoint;
   removeEndpoint: (id: string) => void;
   removeAllEndpoints: () => void;
-  updateEndpoint: (id: string, updates: { url?: string; description?: string; color?: string }) => void;
+  updateEndpoint: (id: string, updates: EndpointUpdates) => void;
   pingEndpoint: (endpoint: Endpoint) => void;
   pingAllEndpoints: () => void;
   dismissError: () => void;
@@ -60,11 +65,13 @@ export function EndpointProvider({ children }: EndpointProviderProps) {
   const [endpoints, setEndpoints] = useState<Endpoint[]>(() => {
     const saved = localStorage.getItem("aquarium-endpoints");
     if (!saved) return [];
-    // Ensure all endpoints have a color (migration for old data)
+    // Preserve legacy colors and automatic species assignments.
     const parsed = JSON.parse(saved) as Endpoint[];
     return parsed.map((ep) => ({
       ...ep,
       color: ep.color || generateRandomColor(),
+      fishType: fishTypeOptions.some(option => option.value === ep.fishType) ? ep.fishType : "random",
+      randomSpecies: ep.randomSpecies && species.includes(ep.randomSpecies) ? ep.randomSpecies : undefined,
     }));
   });
 
@@ -86,15 +93,21 @@ export function EndpointProvider({ children }: EndpointProviderProps) {
     localStorage.setItem("aquarium-endpoints", JSON.stringify(endpoints));
   }, [endpoints]);
 
-  // Add a new endpoint
-  const addEndpoint = useCallback((url: string, description = "", credentials: Credentials | null = null): Endpoint => {
+  // CSV imports can create multiple endpoints within a single millisecond.
+  const nextId = useRef(0);
+  const addEndpoint = useCallback((
+    url: string, description = "", credentials: Credentials | null = null, fishType: FishType = "random",
+  ): Endpoint => {
+    const id = `${Date.now()}-${nextId.current++}`;
     const newEndpoint: Endpoint = {
-      id: Date.now().toString(),
+      id,
       url: url.trim(),
       description: description.trim(),
       color: generateRandomColor(),
       createdAt: new Date().toISOString(),
-      credentials: credentials,
+      credentials,
+      fishType,
+      randomSpecies: assignRandomSpecies(id),
     };
     setEndpoints((prev) => [...prev, newEndpoint]);
     setEndpointStatuses((prev) => ({
@@ -122,7 +135,7 @@ export function EndpointProvider({ children }: EndpointProviderProps) {
   }, []);
 
   // Update an endpoint
-  const updateEndpoint = useCallback((id: string, updates: { url?: string; description?: string; color?: string }) => {
+  const updateEndpoint = useCallback((id: string, updates: EndpointUpdates) => {
     setEndpoints((prev) =>
       prev.map((ep) =>
         ep.id === id
@@ -130,7 +143,8 @@ export function EndpointProvider({ children }: EndpointProviderProps) {
               ...ep,
               url: updates.url !== undefined ? updates.url.trim() : ep.url,
               description: updates.description !== undefined ? updates.description.trim() : ep.description,
-              color: updates.color !== undefined ? updates.color : ep.color,
+              color: updates.color ?? ep.color,
+              fishType: updates.fishType ?? ep.fishType,
             }
           : ep
       )

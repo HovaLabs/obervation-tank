@@ -1,157 +1,154 @@
-import React, { useState, useActionState } from "react";
+import React, { useId, useState } from "react";
 import { Credentials, AuthType } from "../../context/EndpointContext";
-import { addEndpointAction, FormState } from "../../utils/formUtils";
+import { addEndpointAction } from "../../utils/formUtils";
+import type { FishType } from "../Visualization/fishSpecies";
+import { FishTypeSelect } from "./FishTypeSelect";
 
 interface AddEndpointFormProps {
-  onAddEndpoint: (url: string, description: string, credentials: Credentials | null) => void;
+  onAddEndpoint: (url: string, description: string, credentials: Credentials | null, fishType: FishType) => void;
 }
 
+const authLabels = {
+  none: "No authentication",
+  basic: "Basic auth",
+  bearer: "Bearer token",
+  apikey: "API key",
+} satisfies Record<AuthType, string>;
+
+const field = "grid min-w-0 gap-1.5 text-[13px] font-medium text-text-secondary";
+
 export function AddEndpointForm({ onAddEndpoint }: AddEndpointFormProps): React.ReactElement {
-  const [showCredentials, setShowCredentials] = useState(false);
+  const [fishType, setFishType] = useState<FishType>("random");
   const [authType, setAuthType] = useState<AuthType>("none");
+  const [error, setError] = useState<string | null>(null);
+  const [added, setAdded] = useState(false);
+  const [isPending, setPending] = useState(false);
+  const errorId = useId();
 
-  // React 19: useActionState for form handling with built-in pending state
-  const [state, formAction, isPending] = useActionState(
-    async (prevState: FormState, formData: FormData): Promise<FormState> => {
-      const result = await addEndpointAction(prevState, formData);
+  // Keep drafts intact on validation failures and during background status updates.
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setAdded(false);
+    setPending(true);
+    const result = await addEndpointAction({ error: null, success: false }, new FormData(form));
+    setPending(false);
+    setError(result.error);
+    if (!result.data) {
+      form.querySelector<HTMLInputElement>('[name="url"]')?.focus();
+      return;
+    }
 
-      if (result.success && result.data) {
-        // Call the parent callback with the validated data
-        onAddEndpoint(result.data.url, result.data.description, result.data.credentials);
-
-        // Reset form state
-        setShowCredentials(false);
-        setAuthType("none");
-
-        return { error: null, success: true, shouldReset: true };
-      }
-
-      return result;
-    },
-    { error: null, success: false }
-  );
+    const { url, description, credentials } = result.data;
+    onAddEndpoint(url, description, credentials, fishType);
+    form.reset();
+    form.querySelector("details")?.removeAttribute("open");
+    setFishType("random");
+    setAuthType("none");
+    setAdded(true);
+  }
 
   return (
-    <section className="section-card">
-      <h2 className="m-0 mb-3 text-xl font-title tracking-[2px] text-accent-primary">
-        Add New Endpoint
-      </h2>
-      <p className="text-text-secondary mb-5 leading-relaxed">
-        Add endpoints to monitor. Each endpoint will be represented by a
-        clownfish with a unique color. The fish will float to the top if the
-        endpoint returns an error.
-      </p>
-      {/* React 19: Native form action instead of onSubmit with preventDefault */}
-      <form action={formAction} className="flex flex-col gap-3" key={state.shouldReset ? Date.now() : "form"}>
-        <input
-          type="text"
-          name="url"
-          placeholder="https://api.example.com/health"
-          aria-label="Endpoint URL"
-          className="input-base"
-          disabled={isPending}
-        />
-        <input
-          type="text"
-          name="description"
-          placeholder="Description (optional)"
-          aria-label="Endpoint description"
-          className="input-base"
-          disabled={isPending}
-        />
+    <form
+      aria-label="New endpoint"
+      noValidate
+      onSubmit={submit}
+      onChange={() => setAdded(false)}
+      className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[1fr_auto]"
+    >
+      <div className="grid gap-3 sm:col-span-2 sm:grid-cols-[3fr_2fr_minmax(10rem,1.6fr)]">
+        <label className={field}>
+          Endpoint URL
+          <input
+            type="url"
+            name="url"
+            placeholder="https://api.example.com/health"
+            required
+            aria-invalid={!!error}
+            aria-describedby={error ? errorId : undefined}
+            onChange={() => setError(null)}
+            className="input-base min-w-0"
+          />
+        </label>
+        <label className={field}>
+          Name (optional)
+          <input
+            type="text"
+            name="description"
+            placeholder="Main API"
+            className="input-base min-w-0"
+          />
+        </label>
+        <FishTypeSelect value={fishType} onChange={setFishType} />
+        {error && (
+          <p role="alert" id={errorId} className="text-sm text-error-light col-span-full">
+            {error}
+          </p>
+        )}
+      </div>
 
-        <button
-          type="button"
-          className="flex items-center gap-2 px-4 py-2.5 bg-transparent border border-dashed border-border-secondary rounded-md text-text-secondary text-sm cursor-pointer transition-all duration-200 hover:border-accent-primary hover:text-accent-primary"
-          onClick={() => setShowCredentials(!showCredentials)}
-          disabled={isPending}
-          aria-expanded={showCredentials}
-          aria-controls="auth-section"
-        >
-          {showCredentials ? "▼" : "▶"} Authentication (optional)
-        </button>
-
-        {/* Hidden input to pass authType to form action */}
-        <input type="hidden" name="authType" value={authType} />
-
-        {showCredentials && (
-          <div id="auth-section" className="flex flex-col gap-3 p-4 bg-surface-secondary rounded-lg border border-border-secondary">
+      <details className="min-w-0 sm:open:col-span-2">
+        <summary className="w-fit cursor-pointer text-sm font-medium leading-10 text-accent-primary hover:text-accent-hover">
+          Authentication {authType === "none" ? "(optional)" : `· ${authLabels[authType]}`}
+        </summary>
+        <div className="grid gap-3 pt-1 sm:grid-cols-3">
+          <label className={field}>
+            Authentication type
             <select
+              name="authType"
               value={authType}
               onChange={(e) => setAuthType(e.target.value as AuthType)}
-              className="px-4 py-2.5 border border-border-secondary rounded-md bg-surface-tertiary text-text-primary text-sm cursor-pointer focus:outline-none focus:border-accent-primary"
-              disabled={isPending}
-              aria-label="Authentication type"
+              className="input-base min-w-0 cursor-pointer"
             >
-              <option value="none">No Authentication</option>
-              <option value="basic">Basic Auth</option>
-              <option value="bearer">Bearer Token</option>
-              <option value="apikey">API Key</option>
+              {Object.entries(authLabels).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
             </select>
-
-            {authType === "basic" && (
-              <div className="flex flex-col gap-2.5">
-                <input
-                  type="text"
-                  name="username"
-                  placeholder="Username"
-                  aria-label="Username for basic authentication"
-                  className="input-base !py-2.5"
-                  disabled={isPending}
-                />
-                <input
-                  type="password"
-                  name="password"
-                  placeholder="Password"
-                  aria-label="Password for basic authentication"
-                  className="input-base !py-2.5"
-                  disabled={isPending}
-                />
-              </div>
-            )}
-
-            {authType === "bearer" && (
-              <div className="flex flex-col gap-2.5">
-                <input
-                  type="password"
-                  name="bearerToken"
-                  placeholder="Bearer Token"
-                  aria-label="Bearer token"
-                  className="input-base !py-2.5"
-                  disabled={isPending}
-                />
-              </div>
-            )}
-
-            {authType === "apikey" && (
-              <div className="flex flex-col gap-2.5">
-                <input
-                  type="text"
-                  name="apiKeyName"
-                  placeholder="Header Name (e.g., X-API-Key)"
-                  aria-label="API key header name"
-                  className="input-base !py-2.5"
-                  disabled={isPending}
-                />
-                <input
-                  type="password"
-                  name="apiKeyValue"
-                  placeholder="API Key Value"
-                  aria-label="API key value"
-                  className="input-base !py-2.5"
-                  disabled={isPending}
-                />
-              </div>
-            )}
-          </div>
+          </label>
+          {authType === "basic" && (
+            <>
+              <label className={field}>
+                Username
+                <input name="username" autoComplete="off" className="input-base min-w-0" />
+              </label>
+              <label className={field}>
+                Password
+                <input type="password" name="password" autoComplete="off" className="input-base min-w-0" />
+              </label>
+            </>
+          )}
+          {authType === "bearer" && (
+            <label className={`${field} sm:col-span-2`}>
+              Bearer token
+              <input type="password" name="bearerToken" autoComplete="off" className="input-base min-w-0" />
+            </label>
+          )}
+          {authType === "apikey" && (
+            <>
+              <label className={field}>
+                Header name
+                <input name="apiKeyName" placeholder="X-API-Key" className="input-base min-w-0" />
+              </label>
+              <label className={field}>
+                API key value
+                <input type="password" name="apiKeyValue" autoComplete="off" className="input-base min-w-0" />
+              </label>
+            </>
+          )}
+        </div>
+        {authType !== "none" && (
+          <p className="mt-2 text-xs text-text-secondary">
+            Credentials are stored in this browser without encryption.
+          </p>
         )}
+      </details>
 
-        <button type="submit" className="btn-primary" disabled={isPending}>
-          {isPending ? "Adding..." : "Add Endpoint"}
-        </button>
-      </form>
-
-      {state.error && <p className="text-error-light mt-3 text-sm">{state.error}</p>}
-    </section>
+      <button type="submit" className="btn-primary sm:col-start-2" disabled={isPending}>
+        {isPending ? "Saving…" : "Save endpoint"}
+      </button>
+      {added && (
+        <p className="text-sm text-success sm:col-span-2" role="status">Endpoint added.</p>
+      )}
+    </form>
   );
 }

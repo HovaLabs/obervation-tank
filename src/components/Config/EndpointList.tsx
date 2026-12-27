@@ -1,154 +1,153 @@
-import React, { useState, useDeferredValue, useMemo } from "react";
-import { useEndpoints, Endpoint } from "../../context/EndpointContext";
-import { useStatusBadge } from "../../hooks/useStatusBadge";
-import { hslToHex, hexToHsl } from "../../utils/colorUtils";
+import { useDeferredValue, useRef, useState } from "react";
+import { useEndpoints } from "../../context/EndpointContext";
+import { isFishDown } from "../../utils/fishStatus";
 import { EndpointCard } from "./EndpointCard";
 
-export function EndpointList(): React.ReactElement {
+interface EndpointListProps {
+  failingOnly?: boolean;
+  onFailingChange?: (failing: boolean) => void;
+}
+
+export function EndpointList(props: EndpointListProps) {
+  const { endpoints } = useEndpoints();
+  if (!endpoints.length) {
+    return (
+      <p role="status" className="rounded-lg bg-surface-primary px-4 py-6 text-center text-sm text-text-secondary">
+        No endpoints configured yet. Add an endpoint or import a CSV to see your first fish.
+      </p>
+    );
+  }
+
+  return <EndpointRows {...props} />;
+}
+
+function EndpointRows({ failingOnly = false, onFailingChange }: EndpointListProps) {
+  const { endpoints, endpointStatuses } = useEndpoints();
   const [searchQuery, setSearchQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editUrl, setEditUrl] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editColor, setEditColor] = useState("");
-  const [editError, setEditError] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const query = useDeferredValue(searchQuery).trim().toLowerCase();
 
-  // React 19: Use deferred value for non-blocking search updates
-  // This keeps the input responsive while filtering happens in the background
-  const deferredSearchQuery = useDeferredValue(searchQuery);
-  const isSearchStale = searchQuery !== deferredSearchQuery;
+  const failing = endpoints.filter(({ id }) => isFishDown(endpointStatuses[id]));
+  const visible = endpoints.filter(({ id, description, url }) => {
+    // Keep the draft mounted even if its endpoint recovers while editing.
+    if (id === editingId) return true;
+    if (failingOnly && !isFishDown(endpointStatuses[id])) return false;
+    return url.toLowerCase().includes(query) || description?.toLowerCase().includes(query);
+  });
 
-  const {
-    endpoints,
-    endpointStatuses,
-    removeEndpoint,
-    removeAllEndpoints,
-    updateEndpoint,
-    pingEndpoint,
-    hslToRgb,
-  } = useEndpoints();
-
-  const { getStatusBadge } = useStatusBadge();
-
-  const startEditing = (endpoint: Endpoint): void => {
-    setEditingId(endpoint.id);
-    setEditUrl(endpoint.url);
-    setEditDescription(endpoint.description || "");
-    setEditColor(hslToHex(endpoint.color));
-    setEditError("");
-  };
-
-  const cancelEditing = (): void => {
-    setEditingId(null);
-    setEditUrl("");
-    setEditDescription("");
-    setEditColor("");
-    setEditError("");
-  };
-
-  const saveEdit = (id: string): void => {
-    setEditError("");
-
-    if (!editUrl.trim()) {
-      setEditError("Please enter a URL");
-      return;
+  function emptyMessage() {
+    if (failingOnly && !failing.length) {
+      const checking = endpoints.some(({ id }) =>
+        !endpointStatuses[id] || endpointStatuses[id].status === "pending"
+      );
+      return checking ? "Checking endpoints for failures…" : "No endpoints are failing.";
     }
-
-    try {
-      new URL(editUrl);
-    } catch {
-      setEditError("Please enter a valid URL (including http:// or https://)");
-      return;
-    }
-
-    updateEndpoint(id, { url: editUrl, description: editDescription, color: hexToHsl(editColor) });
-    cancelEditing();
-  };
-
-  // React 19: Memoize filtered results with deferred query for better performance
-  const filteredEndpoints = useMemo(() => {
-    if (!deferredSearchQuery.trim()) return endpoints;
-    const query = deferredSearchQuery.toLowerCase();
-    return endpoints.filter((endpoint) =>
-      endpoint.url.toLowerCase().includes(query) ||
-      (endpoint.description && endpoint.description.toLowerCase().includes(query))
-    );
-  }, [endpoints, deferredSearchQuery]);
+    return "No endpoints match your search.";
+  }
 
   return (
-    <section className="section-card">
-      <div className="flex justify-between items-center mb-4 gap-4 max-[600px]:flex-col max-[600px]:items-start">
-        <h2 className="m-0 text-xl font-title tracking-[2px] text-accent-primary">
-          Monitored Endpoints ({endpoints.length})
-        </h2>
-        {endpoints.length > 0 && (
-          <div className="flex gap-2 items-center max-[600px]:w-full">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search endpoints..."
-              aria-label="Search endpoints by URL or description"
-              className="px-3 py-2 border border-border-secondary rounded-md bg-surface-tertiary text-text-primary text-sm min-w-[200px] placeholder:text-text-placeholder focus:outline-none focus:border-accent-primary max-[600px]:flex-1 max-[600px]:min-w-0"
-            />
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Endpoint status" className="flex gap-1 text-sm">
+          {[false, true].map((down) => (
             <button
-              onClick={() => {
-                if (
-                  window.confirm(
-                    `Delete all ${endpoints.length} endpoint${
-                      endpoints.length !== 1 ? "s" : ""
-                    }? This cannot be undone.`
-                  )
-                ) {
-                  removeAllEndpoints();
-                }
-              }}
-              className="btn-remove whitespace-nowrap"
-              title="Delete all endpoints"
+              key={String(down)}
+              type="button"
+              aria-pressed={down === failingOnly}
+              onClick={() => onFailingChange?.(down)}
+              className="flex min-h-9 items-center gap-2 rounded-md px-3 font-medium text-text-secondary hover:bg-surface-secondary aria-pressed:bg-accent-bg aria-pressed:text-accent-primary forced-colors:aria-pressed:underline"
             >
-              Delete All
+              {down ? "Failing" : "All"}
+              <span className={`text-xs tabular-nums ${down && failing.length ? "text-error-light" : ""}`}>
+                {down ? failing.length : endpoints.length}
+              </span>
             </button>
-          </div>
-        )}
+          ))}
+        </div>
+        <label className="relative w-full sm:w-60">
+          <svg aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="10.5" cy="10.5" r="7.5" />
+            <path d="m16 16 5 5" />
+          </svg>
+          <input
+            ref={search}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search endpoints..."
+            aria-label="Search endpoints by URL or description"
+            className="input-base w-full py-2 pl-9"
+          />
+        </label>
       </div>
 
-      {endpoints.length === 0 ? (
-        <p className="text-text-muted text-center p-5">
-          No endpoints configured yet. Add one above to see a fish appear in
-          the aquarium!
-        </p>
-      ) : filteredEndpoints.length === 0 ? (
-        <p className="text-text-muted text-center p-5">
-          No endpoints match your search.
+      {visible.length === 0 ? (
+        <p role="status" className="border-y border-border-primary py-6 text-center text-sm text-text-secondary">
+          {emptyMessage()}
         </p>
       ) : (
-        <ul
-          className="list-none p-0 m-0"
-          style={{ opacity: isSearchStale ? 0.7 : 1, transition: "opacity 0.2s" }}
-        >
-          {filteredEndpoints.map((endpoint) => (
+        <ul className="divide-y divide-border-primary border-y border-border-primary">
+          {visible.map((endpoint) => (
             <EndpointCard
               key={endpoint.id}
               endpoint={endpoint}
-              status={endpointStatuses[endpoint.id]}
-              colorRgb={hslToRgb(endpoint.color)}
               isEditing={editingId === endpoint.id}
-              editUrl={editUrl}
-              editDescription={editDescription}
-              editColor={editColor}
-              editError={editError}
-              onEditUrlChange={setEditUrl}
-              onEditDescriptionChange={setEditDescription}
-              onEditColorChange={setEditColor}
-              onSave={saveEdit}
-              onCancel={cancelEditing}
-              onStartEditing={startEditing}
-              onPing={pingEndpoint}
-              onRemove={removeEndpoint}
-              getStatusBadge={getStatusBadge}
+              canEdit={editingId === null}
+              onEdit={() => setEditingId(endpoint.id)}
+              onClose={() => {
+                setEditingId(null);
+                if (failingOnly && !isFishDown(endpointStatuses[endpoint.id])) search.current?.focus();
+              }}
             />
           ))}
         </ul>
       )}
-    </section>
+
+      {/* Close a pending confirmation if endpoints are added or removed. */}
+      <DeleteAll key={endpoints.length} count={endpoints.length} />
+    </div>
+  );
+}
+
+function DeleteAll({ count }: { count: number }) {
+  const { removeAllEndpoints } = useEndpoints();
+  const [confirming, setConfirming] = useState(false);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+
+  return (
+    <div
+      className="mt-2 flex flex-wrap items-center justify-end gap-2"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && confirming) {
+          setConfirming(false);
+          deleteButton.current?.focus();
+        }
+      }}
+    >
+      {confirming && (
+        <p role="alert" id="delete-all-warning" className="mr-auto text-sm text-text-primary">
+          Delete all {count} {count === 1 ? "endpoint" : "endpoints"}? This cannot be undone.
+        </p>
+      )}
+      <button
+        ref={deleteButton}
+        type="button"
+        onClick={() => setConfirming(!confirming)}
+        className={confirming ? "btn-secondary" : "min-h-9 text-[13px] text-text-secondary hover:text-error-light hover:underline"}
+      >
+        {confirming ? "Cancel" : "Delete all endpoints"}
+      </button>
+      {confirming && (
+        <button
+          type="button"
+          className="btn-remove"
+          aria-describedby="delete-all-warning"
+          onClick={removeAllEndpoints}
+        >
+          Delete all
+        </button>
+      )}
+    </div>
   );
 }

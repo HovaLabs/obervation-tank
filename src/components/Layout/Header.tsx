@@ -1,50 +1,19 @@
-import React, { MouseEvent } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { Icon } from "./Icon";
 
-interface NavLink {
-  to: string;
-  label: string;
-}
-
-export function Header(): React.ReactElement {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const currentPath = location.pathname;
-
-  const navLinks: NavLink[] = [
-    { to: "/", label: "Aquarium" },
-    { to: "/config", label: "Config" },
-    { to: "/deadfish", label: "Dead Fish" },
-  ];
-
+export function Header() {
   return (
-    <header className="flex justify-between items-center px-10 py-4 bg-header-bg border-b border-border-primary max-[600px]:flex-col max-[600px]:gap-3 max-[600px]:px-5">
-      <div className="flex items-center gap-3 max-[600px]:order-1">
-        <img
-          src="/logo.svg"
-          alt="Logo"
-          className="h-8 w-auto max-[600px]:h-6 cursor-pointer"
-          style={{ filter: "var(--logo-filter)" }}
-          onContextMenu={(e: MouseEvent) => {
-            e.preventDefault();
-            navigate("/brand");
-          }}
-        />
-        <h1 className="m-0 text-2xl font-title tracking-[2px] text-accent-primary">
-          Observation Tank
-        </h1>
+    <header className="sticky top-0 z-10 border-b border-border-primary bg-bg-secondary">
+      <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-3 px-4 py-3 sm:px-8 sm:py-4">
+        <div className="flex items-center gap-3">
+          <img src={import.meta.env.BASE_URL + "logo.svg"} alt="" className="h-7 w-auto sm:h-8"
+            style={{ filter: "var(--logo-filter)" }} />
+          <span className="whitespace-nowrap font-title text-base tracking-wider text-accent-primary max-[371px]:hidden sm:text-2xl">
+            Observation Tank
+          </span>
+        </div>
+        <Link to="/" className="btn-secondary shrink-0"><Icon name="back" /> Back to tank</Link>
       </div>
-      <nav className="flex gap-2 max-[600px]:order-2 max-[600px]:w-full max-[600px]:justify-center">
-        {navLinks.map((link) => (
-          <Link
-            key={link.to}
-            to={link.to}
-            className={`nav-link ${currentPath === link.to ? "nav-link-active" : ""}`}
-          >
-            {link.label}
-          </Link>
-        ))}
-      </nav>
     </header>
   );
 }

@@ -4,7 +4,7 @@ export function Footer(): React.ReactElement {
   return (
     <footer className="text-center px-5 py-6 text-text-muted text-sm">
       <img
-        src="/HovaLabsLogo.svg"
+        src={import.meta.env.BASE_URL + "HovaLabsLogo.svg"}
         alt="Hova Labs"
         className="h-8 w-auto mx-auto mb-2"
         style={{ filter: "var(--logo-filter)" }}
